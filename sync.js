@@ -6,6 +6,9 @@ const KINDS={s:"services",t:"staff",i:"invoices",e:"expenses",k:"customers"};
 let m;
 try{m=JSON.parse(localStorage.getItem(MK))}catch(e){}
 m=Object.assign({id:"",pin:"",since:0,sh:{},u:{},dirty:{},del:{},bad:"",last:0},m||{});
+// link kết nối của tiệm gắn sẵn: máy mới chỉ cần gõ PIN
+const MACDINH="AKfycbzit430sPcHsNKH62MqyMXHccXnUHIAt4e2RJz94OH7vn7yV6eqkhskI0ZOmkKE9lDtQg";
+if(!m.id)m.id=MACDINH;
 const persist=()=>localStorage.setItem(MK,JSON.stringify(m));
 const bare=r=>{const c=Object.assign({},r);delete c.u;return JSON.stringify(c)};
 const SEED={};const s0=seed();for(const k of["s","t"])for(const r of s0[KINDS[k]])SEED[k+":"+r.id]=bare(r);
@@ -42,7 +45,7 @@ function hen(){if(!m.id)return;clearTimeout(timer);timer=setTimeout(sync,1500)}
 const LOI={pin:"Sai mã PIN",khoa:"Nhập sai nhiều lần, chờ 15 phút","chua-pin":"Chưa đặt PIN trên Google (ít nhất 6 số)",mang:"Chưa có mạng"};
 
 async function sync(){
-  if(busy||!m.id||m.bad)return;busy=true;
+  if(busy||!m.id||!m.pin||m.bad)return;busy=true;
   try{
     scan();
     const sent={};
@@ -89,7 +92,7 @@ vLuu=function(){
   $("#app").prepend(d);status();
   $("#yc").onclick=()=>{const id=parseId($("#yl").value),pin=$("#yp").value.trim();if(!id||pin.length<6){toast("Cần link kết nối và PIN từ 6 số");return}connect(id,pin);toast("Đang kết nối...");};
   const ys=$("#ys");if(ys)ys.onclick=()=>{m.bad="";sync()};
-  const yo=$("#yo");if(yo)yo.onclick=()=>{m.id="";m.pin="";m.since=0;m.bad="";persist();status();vLuu()};
+  const yo=$("#yo");if(yo)yo.onclick=()=>{m.id=MACDINH;m.pin="";m.since=0;m.bad="";persist();status();khoa()};
   // khôi phục file cũ không được xóa dữ liệu của máy khác
   $("#rs").addEventListener("change",()=>{m.sh={};m.since=0;persist()},true);
 };
@@ -113,7 +116,7 @@ function vManTho(){
  <button class="b big g" id="tl">Cập nhật</button><button class="b big g" id="tx" style="margin-top:8px">Thoát</button>`;
  $("#tn").onchange=e=>{thoNgay=e.target.value||thoNgay;vManTho()};
  $("#tl").onclick=sync;
- $("#tx").onclick=()=>{m.role="";m.pin="";m.tho=null;m.bad="chua-nhap";persist();$("#nav").style.display="";tab="luu";render();status()};
+ $("#tx").onclick=()=>{m.role="";m.pin="";m.tho=null;m.bad="";persist();$("#nav").style.display="";tab="ban";render();status();khoa()};
 }
 const gocRender=render;
 render=function(){if(m.role==="tho"){vManTho();return}$("#nav").style.display="";gocRender()};
@@ -145,15 +148,26 @@ function datMa(id){
 // ----- khóa app: mở lên phải gõ PIN (chỉ máy đã kết nối) -----
 let sai=0,anLuc=0;
 function khoa(){
- if(!m.pin||$("#khoa"))return;
+ if($("#khoa"))return;
  document.querySelectorAll("dialog").forEach(d=>d.remove());
+ const moi=!m.pin||m.bad==="pin";
  const d=document.createElement("div");d.id="khoa";
  d.style.cssText="position:fixed;inset:0;background:#f6f1f3;z-index:99;display:flex;align-items:center;justify-content:center;padding:20px";
- d.innerHTML=`<form class="card" style="width:100%;max-width:340px;text-align:center"><h2>🔒 Ngọc Hair Studio</h2><input id="kp0" type="password" inputmode="numeric" autocomplete="off" placeholder="Nhập mã PIN" style="text-align:center;font-size:24px"><button class="b big" style="margin-top:10px">Mở</button></form>`;
+ d.innerHTML=`<form class="card" style="width:100%;max-width:340px;text-align:center"><h2>🔒 Ngọc Hair Studio</h2><input id="kp0" type="password" inputmode="numeric" autocomplete="off" placeholder="Nhập mã PIN" style="text-align:center;font-size:24px"><button class="b big" style="margin-top:10px">Mở</button><p id="kl" class="warn" style="margin:8px 0 0"></p></form>`;
  document.body.appendChild(d);$("#kp0").focus();
- $("form",d).onsubmit=e=>{e.preventDefault();const o=$("#kp0");if(o.disabled)return;
-  if(o.value.trim()===m.pin){sai=0;d.remove();return}
-  o.value="";if(++sai>=5){o.disabled=true;o.placeholder="Sai nhiều lần, chờ 30 giây";setTimeout(()=>{sai=0;o.disabled=false;o.placeholder="Nhập mã PIN"},30000)}else toast("Sai mã PIN")};
+ const bao=t=>$("#kl",d).textContent=t;
+ $("form",d).onsubmit=async e=>{e.preventDefault();const o=$("#kp0",d),v=o.value.trim();if(o.disabled||!v)return;
+  let dung;
+  if(!moi)dung=v===m.pin;
+  else{ // máy mới: hỏi Google xem mã đúng không
+   o.disabled=true;bao("Đang kiểm tra...");const truoc=m.last;
+   m.pin=v;m.bad="";m.since=0;m.last=0;persist();await sync();
+   o.disabled=false;dung=!!m.last;
+   if(!dung){const loi=m.bad;m.pin="";m.bad="";m.last=truoc;persist();if(loi!=="pin"){bao($("#hd small")?.textContent||"Chưa kết nối được");return}}
+  }
+  if(dung){sai=0;d.remove();render();return}
+  o.value="";bao("Sai mã PIN");
+  if(++sai>=5){o.disabled=true;bao("Sai nhiều lần, chờ 30 giây");setTimeout(()=>{sai=0;o.disabled=false;bao("")},30000)}};
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)anLuc=Date.now();else if(anLuc&&Date.now()-anLuc>60000)khoa()});
 khoa();
