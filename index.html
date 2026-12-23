@@ -96,24 +96,22 @@ function nav(){ $("#nav").innerHTML=TABS.map(t=>`<button class="${t[0]===tab?"on
 function render(){nav();({kh:vKhach,ban:vBan,bc:vBC,chi:vChi,gia:vGia,tho:vTho,luu:vLuu})[tab]();window.scrollTo(0,0)}
 
 /* ---------- BÁN HÀNG ---------- */
-const tienTay=()=>{const n=Math.round(+cartInfo.tien||0);return n>0?(n<10000?n*1000:n):0};
-function cartSum(){const s=cart.reduce((a,l)=>a+l.price*l.qty,0);return{sub:s,total:tienTay()||Math.max(0,s-(+cartInfo.discount||0))}}
+function cartSum(){const s=cart.reduce((a,l)=>a+l.price*l.qty,0);return{sub:s,total:Math.max(0,s-(+cartInfo.discount||0))}}
 function vBan(){
  const tiles=db.services.filter(s=>!window._q||s.name.toLowerCase().includes(window._q)).map(s=>`<button class="tile" data-add="${s.id}">${esc(s.name)}<small>${vnd(s.price)}</small>${s.type==="sp"?`<em>Kho: ${stockNow(s)}</em>`:`<em>Dịch vụ</em>`}</button>`).join("");
  $("#app").innerHTML=`
- <div class="card"><h2>Ghi hóa đơn</h2><div id="cart"></div>
-  <label>Tên khách (khách mới sẽ tự lưu)</label><input id="cc" list="dsten" autocomplete="off" value="${esc(cartInfo.name||"")}" placeholder="Để trống nếu khách lẻ"><datalist id="dsten">${db.customers.map(k=>`<option value="${esc(k.name)}">${esc(k.phone)}</option>`).join("")}</datalist>
-  <label>Số điện thoại khách (không bắt buộc)</label><input id="cph" type="tel" autocomplete="off" value="${esc(cartInfo.phone||"")}">
-  <label>Số tiền khách trả (gõ 300 là 300.000đ)</label><input id="ct" type="number" inputmode="numeric" min="0" value="${esc(cartInfo.tien||"")}" style="font-size:24px;font-weight:700">
+ <div class="card"><h2>Chọn dịch vụ / sản phẩm</h2><input id="sq" placeholder="🔍 Gõ để tìm: nhuộm, uốn, ép..." value="${esc(window._q||"")}" style="margin-bottom:8px"><div class="grid">${tiles||"Chưa có. Vào mục Giá & kho để thêm."}</div></div>
+ <div class="card"><h2>Hóa đơn đang ghi</h2><div id="cart"></div>
   <label>Thợ làm</label><select id="cs"><option value="">— Chưa chọn —</option>${db.staff.map(t=>`<option value="${t.id}" ${cartInfo.staff===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select>
   <div class="row"><div><label>Thợ phụ (nếu có)</label><select id="cs2"><option value="">— Không có —</option>${db.staff.map(t=>`<option value="${t.id}" ${cartInfo.staff2===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></div>
   <div class="${cartInfo.staff2?"":"hide"}" id="o2"><label>% thợ phụ (gõ 1 lần)</label><input id="cr2" type="number" inputmode="numeric" min="0" max="100" value="${cartInfo.rate2??db.staff.find(t=>t.id===cartInfo.staff2)?.rate2??""}"></div></div>
   <div class="row"><div><label>Giảm giá (đ)</label><input id="cd" type="number" inputmode="numeric" min="0" value="${cartInfo.discount||""}"></div>
   <div><label>Thanh toán</label><select id="cp">${["Tiền mặt","Chuyển khoản"].map(p=>`<option ${cartInfo.pay===p?"selected":""}>${p}</option>`).join("")}</select></div></div>
+  <label>Tên khách (khách mới sẽ tự lưu)</label><input id="cc" list="dsten" autocomplete="off" value="${esc(cartInfo.name||"")}" placeholder="Để trống nếu khách lẻ"><datalist id="dsten">${db.customers.map(k=>`<option value="${esc(k.name)}">${esc(k.phone)}</option>`).join("")}</datalist>
+  <label>Số điện thoại khách (không bắt buộc)</label><input id="cph" type="tel" autocomplete="off" value="${esc(cartInfo.phone||"")}">
   <label>Ghi chú</label><input id="cn" value="${esc(cartInfo.note)}">
   <div class="total" id="tt"></div>
   <button class="b big" id="pay">✔ Ghi hóa đơn</button></div>
- <div class="card"><h2>Chọn dịch vụ / sản phẩm</h2><input id="sq" placeholder="🔍 Gõ để tìm: nhuộm, uốn, ép..." value="${esc(window._q||"")}" style="margin-bottom:8px"><div class="grid">${tiles||"Chưa có. Vào mục Giá & kho để thêm."}</div></div>
  <div class="card"><h2>Hóa đơn hôm nay</h2><div id="today"></div></div>`;
  drawCart();drawToday();
  $("#app").onclick=e=>{const a=e.target.closest("[data-add]");if(a)addCart(a.dataset.add)};
@@ -126,14 +124,13 @@ function vBan(){
  $("#cc").oninput=e=>{cartInfo.name=e.target.value;const k=db.customers.filter(x=>x.name===e.target.value);if(k.length===1&&k[0].phone){cartInfo.phone=k[0].phone;$("#cph").value=k[0].phone}};
  $("#cph").oninput=e=>cartInfo.phone=e.target.value;
  $("#cn").oninput=e=>cartInfo.note=e.target.value;
- $("#ct").oninput=e=>{cartInfo.tien=e.target.value;drawTotal()};
  $("#pay").onclick=checkout;
 }
 function addCart(id){const s=db.services.find(x=>x.id===id);if(!s)return;const l=cart.find(x=>x.id===id);
  if(l)l.qty++;else cart.push({id:s.id,name:s.name,price:s.price,qty:1,type:s.type,cost:s.cost||0});drawCart()}
 function drawCart(){const el=$("#cart");if(!el)return;
  el.innerHTML=cart.length?cart.map((l,i)=>`<div class="line"><div class="n">${esc(l.name)}<small>${vnd(l.price)}</small></div>
- <button class="b g qty" data-q="${i}" data-d="-1">−</button><b>${l.qty}</b><button class="b g qty" data-q="${i}" data-d="1">+</button><div class="num">${vnd(l.price*l.qty)}</div></div>`).join(""):`<p style="color:#888">Gõ số tiền bên dưới, hoặc bấm dịch vụ ở phía dưới.</p>`;
+ <button class="b g qty" data-q="${i}" data-d="-1">−</button><b>${l.qty}</b><button class="b g qty" data-q="${i}" data-d="1">+</button><div class="num">${vnd(l.price*l.qty)}</div></div>`).join(""):`<p style="color:#888">Bấm vào dịch vụ phía trên để thêm.</p>`;
  el.onclick=e=>{const b=e.target.closest("[data-q]");if(!b)return;const l=cart[+b.dataset.q];l.qty+=+b.dataset.d;if(l.qty<=0)cart.splice(+b.dataset.q,1);drawCart()};
  drawTotal()}
 function drawTotal(){const t=$("#tt");if(t)t.textContent="Khách trả: "+vnd(cartSum().total)}
@@ -147,8 +144,7 @@ function maKhach(ten,sdt){ten=String(ten||"").trim();sdt=String(sdt||"").trim();
  const code="K"+(Math.max(0,...db.customers.map(x=>+String(x.code).slice(1)||0))+1);
  db.customers.push({id:uid(),code,name:ten||"Khách "+sdt,phone:sdt,dob:"",note:""});return code}
 function checkout(){
- const tay=tienTay();
- if(!cart.length&&!tay){toast("Gõ số tiền hoặc chọn dịch vụ");return}
+ if(!cart.length){toast("Chưa chọn món nào");return}
  for(const l of cart)if(l.type==="sp"&&l.qty>stockOf(l.id)){if(!confirm(`"${l.name}" trong kho chỉ còn ${stockOf(l.id)}. Vẫn ghi?`))return}
  const phu=db.staff.find(t=>t.id===cartInfo.staff2);let pt2;
  if(phu){if(cartInfo.staff2===cartInfo.staff){toast("Thợ phụ phải khác thợ chính");return}
@@ -156,10 +152,7 @@ function checkout(){
   pt2=+(cartInfo.rate2??phu.rate2??"");if(!(pt2>0&&pt2<=100)){toast("Gõ % cho thợ phụ");return}
   phu.rate2=pt2}
  const sm=cartSum();db.seq++;cartInfo.cust=maKhach(cartInfo.name,cartInfo.phone);
- const items=cart.map(l=>({...l}));let giam=+cartInfo.discount||0;
- if(tay){const them=(name,price)=>items.push({id:"tay",name,price,qty:1,type:"dv",cost:0});
-  if(!items.length){them("Làm tóc",tay);giam=0}else if(tay>sm.sub){them("Phụ thu",tay-sm.sub);giam=0}else giam=sm.sub-tay}
- const inv={id:uid(),no:db.seq,ts:Date.now(),items,discount:giam,total:sm.total,pay:cartInfo.pay,staff:cartInfo.staff,rate:db.staff.find(t=>t.id===cartInfo.staff)?.rate,cust:cartInfo.cust,note:cartInfo.note,void:false};
+ const inv={id:uid(),no:db.seq,ts:Date.now(),items:cart.map(l=>({...l})),discount:+cartInfo.discount||0,total:sm.total,pay:cartInfo.pay,staff:cartInfo.staff,rate:db.staff.find(t=>t.id===cartInfo.staff)?.rate,cust:cartInfo.cust,note:cartInfo.note,void:false};
  if(phu){inv.staff2=phu.id;inv.rate2=pt2}
  db.invoices.push(inv);save();cart=[];cartInfo={staff:cartInfo.staff,discount:0,pay:"Tiền mặt",cust:"",note:""};
  toast("Đã ghi hóa đơn số "+inv.no);vBan();showInvoice(inv.id)}
