@@ -109,7 +109,7 @@ function vManTho(){
  const c=(l,f)=>vnd(l.reduce((a,h)=>a+h[f],0));
  $("#nav").style.display="none";
  $("#app").onclick=null;$("#app").oninput=null;
- $("#app").innerHTML=`<div class="card"><h2>${esc(t.ten)} · ${t.rate}%</h2><input type="date" id="tn" value="${thoNgay}">
+ $("#app").innerHTML=`<div class="card"><h2>${esc(t.ten)}</h2><input type="date" id="tn" value="${thoNgay}">
  <div class="kpi" style="margin-top:10px"><div><span>Doanh thu trong ngày</span><b>${c(ng,"dt")}</b></div><div><span>Tiền % trong ngày</span><b class="big-n" style="font-size:22px">${c(ng,"hh")}</b></div>
  <div><span>Doanh thu cả tháng</span><b>${c(th,"dt")}</b></div><div><span>Tiền % cả tháng</span><b>${c(th,"hh")}</b></div></div></div>
  <div class="card"><h2>Việc đã làm</h2>${ng.map(h=>`<div class="line"><div class="n">${hm(h.ts)}<small>${esc(h.mon)}</small></div><div class="num">${vnd(h.hh)}</div></div>`).join("")||"<p style='color:#888'>Chưa có</p>"}</div>

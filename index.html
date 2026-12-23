@@ -72,7 +72,17 @@ function priceList(){const L=["tóc ngắn","tóc lỡ","tóc dài"],G=["Cao c�
  add("Uốn Hipi/sóng lơi Pháp/sóng mì (thuần chay) tóc dài - loại 1.100K",1100000);
  add("Phục hồi - Hấp",200000);add("Phục hồi - Chuyên sâu",300000);
  [[400,500,600],[500,600,700]].forEach((row,gi)=>row.forEach((v,li)=>add(`Bọc keratin ${L[li]}${gi?" - VIP (không cay)":""}`,v*1000)));
- [800,1000,1200].forEach((v,li)=>add(`Tẩy ${L[li]}`,v*1000));
+ [799,899,999].forEach((v,li)=>add(`Tẩy ${L[li]}`,v*1000));
+ // 2 bảng giá chủ gửi thêm 2026-12-24. g = nhóm tính tiền thợ: catnam, hcnam, goi, noi
+ let m=0;const them=(g,pre,list,type)=>list.split("|").forEach(x=>{const k=x.lastIndexOf("=");out.push({id:"m"+(++m),name:pre+x.slice(0,k),price:x.slice(k+1)*1000,type:type||"dv",g})});
+ them("goi","","Gội đầu cấp hương nước hoa=40|Gội đầu phục hồi, trị gàu=50|Gội đầu cho bé 20k=20|Gội đầu cho bé 25k=25|Đắp mặt 30k=30|Đắp mặt 40k=40|Tẩy da chết=10|Gội đầu dưỡng sinh=120");
+ them("","Nữ · ","Xả cắt=100|Cắt mái=20|Xử lý mái 100k=100|Xử lý mái 150k=150|Hấp Nano=300");
+ them("noi","Nối tóc · ","Light ngắn (sợi)=40|Light lỡ - dài (sợi)=50|40cm (sợi)=14|50cm (sợi)=16|60cm (sợi)=20|VIP 9D 50cm (sợi)=22|VIP 9D 60cm (sợi)=26|Tẩy/balayage (sợi)=30");
+ them("","Nữ · ","Chấm chân phủ bạc=100|Chấm chân phủ bạc thảo dược thuần chay=200|Chấm chân màu nhuộm - Thường=150|Chấm chân màu nhuộm - VIP=250|Dập phồng chân=150|Ép vỏ=250|Ép nối chân=300|Ép nối chân thuần chay=450");
+ them("catnam","Nam · ","Cắt cơ bản=40|Xả cắt=50|Xả cắt, gội, rửa mặt, rửa tai=60|Xả cắt, gội, rửa mặt, vuốt tạo kiểu=70|Xả vuốt=30|Vuốt tạo kiểu=20");
+ them("catnam","Trẻ em · ","Cắt cơ bản=30|Trẻ khóc dẫy (cần người hỗ trợ)=40|Combo cắt, gội=40|Combo cắt, gội, rửa mặt=50");
+ them("hcnam","Nam · ","Uốn C - Thường=180|Uốn C - Cao cấp=220|Uốn C - VIP=250|Uốn Rullefd - Thường=300|Uốn Rullefd - Cao cấp=350|Uốn Rullefd - VIP=400|Uốn con sâu - Thường=250|Uốn con sâu - Cao cấp=300|Uốn con sâu - VIP=350|Tẩy 1 lần + nhuộm=400|Tẩy 2 lần + nhuộm=500|Tẩy trắng=550|Gẩy light=300|Gẩy light cả gáy=350|Nhuộm thời trang - Thường=180|Nhuộm thời trang - Cao cấp=220|Nhuộm thời trang - VIP=250|Nhuộm đen phủ bạc - Thường=120|Nhuộm đen phủ bạc - Cao cấp=150|Nhuộm đen phủ bạc - VIP=180|Nhuộm đen thời trang - Thường=150|Nhuộm đen thời trang - Cao cấp=180|Nhuộm đen thời trang - VIP=220");
+ them("","","Máy cạo râu loại bé=200|Máy cạo râu loại to=350","sp");
  return out}
 function seed(){return{
  v:2,seq:0,
@@ -85,6 +95,9 @@ const sold=id=>db.invoices.filter(i=>!i.void).reduce((a,i)=>a+i.items.filter(l=>
 const stockNow=s=>(s.stock||0)-sold(s.id);
 if(db.v<2){for(const s of db.services)if(s.type==="sp")s.stock=(s.stock||0)+sold(s.id);db.v=2}
 db.customers=db.customers||[];
+// máy đã có sổ: bổ sung 2 bảng giá mới, sửa giá tẩy theo bảng mới (chỉ chạy 1 lần)
+if((db.v||0)<3){for(const n of priceList()){const c=db.services.find(x=>x.id===n.id);
+  if(!c){if(n.id[0]=="m")db.services.push(n)}else if(n.name.startsWith("Tẩy tóc")&&!c.u)c.price=n.price}db.v=3}
 function save(){db.customers=db.customers||[];localStorage.setItem(KEY,JSON.stringify(db))}
 function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2500)}
 
@@ -100,7 +113,7 @@ function cartSum(){const s=cart.reduce((a,l)=>a+l.price*l.qty,0);return{sub:s,to
 function vBan(){
  const tiles=db.services.filter(s=>!window._q||s.name.toLowerCase().includes(window._q)).map(s=>`<button class="tile" data-add="${s.id}">${esc(s.name)}<small>${vnd(s.price)}</small>${s.type==="sp"?`<em>Kho: ${stockNow(s)}</em>`:`<em>Dịch vụ</em>`}</button>`).join("");
  $("#app").innerHTML=`
- <div class="card"><h2>Chọn dịch vụ / sản phẩm</h2><input id="sq" placeholder="🔍 Gõ để tìm: nhuộm, uốn, ép..." value="${esc(window._q||"")}" style="margin-bottom:8px"><div class="grid">${tiles||"Chưa có. Vào mục Giá & kho để thêm."}</div></div>
+ <div class="card"><h2>Chọn dịch vụ / sản phẩm</h2><input id="sq" placeholder="🔍 Gõ để tìm: nhuộm, uốn, ép..." value="${esc(window._q||"")}" style="margin-bottom:8px"><div class="grid" style="max-height:55vh;overflow:auto">${tiles||"Chưa có. Vào mục Giá & kho để thêm."}</div></div>
  <div class="card"><h2>Hóa đơn đang ghi</h2><div id="cart"></div>
   <label>Thợ làm</label><select id="cs"><option value="">— Chưa chọn —</option>${db.staff.map(t=>`<option value="${t.id}" ${cartInfo.staff===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select>
   <div class="row"><div><label>Thợ phụ (nếu có)</label><select id="cs2"><option value="">— Không có —</option>${db.staff.map(t=>`<option value="${t.id}" ${cartInfo.staff2===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></div>
@@ -127,11 +140,12 @@ function vBan(){
  $("#pay").onclick=checkout;
 }
 function addCart(id){const s=db.services.find(x=>x.id===id);if(!s)return;const l=cart.find(x=>x.id===id);
- if(l)l.qty++;else cart.push({id:s.id,name:s.name,price:s.price,qty:1,type:s.type,cost:s.cost||0});drawCart()}
+ if(l)l.qty++;else cart.push({id:s.id,name:s.name,price:s.price,qty:1,type:s.type,cost:s.cost||0,g:s.g||""});drawCart()}
 function drawCart(){const el=$("#cart");if(!el)return;
  el.innerHTML=cart.length?cart.map((l,i)=>`<div class="line"><div class="n">${esc(l.name)}<small>${vnd(l.price)}</small></div>
- <button class="b g qty" data-q="${i}" data-d="-1">−</button><b>${l.qty}</b><button class="b g qty" data-q="${i}" data-d="1">+</button><div class="num">${vnd(l.price*l.qty)}</div></div>`).join(""):`<p style="color:#888">Bấm vào dịch vụ phía trên để thêm.</p>`;
+ <button class="b g qty" data-q="${i}" data-d="-1">−</button><input type="number" inputmode="numeric" min="1" data-sl="${i}" value="${l.qty}" style="width:64px;text-align:center;font-weight:700;padding:6px 2px"><button class="b g qty" data-q="${i}" data-d="1">+</button><div class="num" id="tl${i}">${vnd(l.price*l.qty)}</div></div>`).join(""):`<p style="color:#888">Bấm vào dịch vụ phía trên để thêm.</p>`;
  el.onclick=e=>{const b=e.target.closest("[data-q]");if(!b)return;const l=cart[+b.dataset.q];l.qty+=+b.dataset.d;if(l.qty<=0)cart.splice(+b.dataset.q,1);drawCart()};
+ el.oninput=e=>{const i=e.target.dataset.sl;if(i===undefined)return;const l=cart[+i];l.qty=Math.max(0,Math.floor(+e.target.value||0));$("#tl"+i).textContent=vnd(l.price*l.qty);drawTotal()};
  drawTotal()}
 function drawTotal(){const t=$("#tt");if(t)t.textContent="Khách trả: "+vnd(cartSum().total)}
 function stockOf(id){const s=db.services.find(x=>x.id===id);return s?stockNow(s):0}
@@ -145,6 +159,7 @@ function maKhach(ten,sdt){ten=String(ten||"").trim();sdt=String(sdt||"").trim();
  db.customers.push({id:uid(),code,name:ten||"Khách "+sdt,phone:sdt,dob:"",note:""});return code}
 function checkout(){
  if(!cart.length){toast("Chưa chọn món nào");return}
+ if(cart.some(l=>!(l.qty>0))){toast("Có món chưa gõ số lượng");return}
  for(const l of cart)if(l.type==="sp"&&l.qty>stockOf(l.id)){if(!confirm(`"${l.name}" trong kho chỉ còn ${stockOf(l.id)}. Vẫn ghi?`))return}
  const phu=db.staff.find(t=>t.id===cartInfo.staff2);let pt2;
  if(phu){if(cartInfo.staff2===cartInfo.staff){toast("Thợ phụ phải khác thợ chính");return}
@@ -154,6 +169,7 @@ function checkout(){
  const sm=cartSum();db.seq++;cartInfo.cust=maKhach(cartInfo.name,cartInfo.phone);
  const inv={id:uid(),no:db.seq,ts:Date.now(),items:cart.map(l=>({...l})),discount:+cartInfo.discount||0,total:sm.total,pay:cartInfo.pay,staff:cartInfo.staff,rate:db.staff.find(t=>t.id===cartInfo.staff)?.rate,cust:cartInfo.cust,note:cartInfo.note,void:false};
  if(phu){inv.staff2=phu.id;inv.rate2=pt2}
+ const tc=db.staff.find(t=>t.id===inv.staff);if(tc)inv.hh=tienTho(inv,tc);if(phu)inv.hh2=tienPhu(inv,pt2);
  db.invoices.push(inv);save();cart=[];cartInfo={staff:cartInfo.staff,discount:0,pay:"Tiền mặt",cust:"",note:""};
  toast("Đã ghi hóa đơn số "+inv.no);vBan();showInvoice(inv.id)}
 function drawToday(){const k=dkey(Date.now());const list=db.invoices.filter(i=>dkey(i.ts)===k).reverse();
@@ -226,14 +242,21 @@ function vBC(){
  <small>= Doanh thu − Chi phí − Giá vốn − Hoa hồng</small></div>
  ${days}
  <div class="card"><h2>Bán chạy</h2><table>${top.map(([n,v])=>`<tr><td>${esc(n)}</td><td class="r">${v.q}</td><td class="r"><b>${vnd(v.s)}</b></td></tr>`).join("")||"<tr><td>Chưa có</td></tr>"}</table></div>
- <div class="card"><h2>Hoa hồng từng thợ</h2><table>${db.staff.map(t=>`<tr><td>${esc(t.name)} (${t.rate}%)</td><td class="r"><b>${vnd(hh[t.id]||0)}</b></td></tr>`).join("")}</table></div>`;
+ <div class="card"><h2>Hoa hồng từng thợ</h2><table>${db.staff.map(t=>`<tr><td>${esc(t.name)}</td><td class="r"><b>${vnd(hh[t.id]||0)}</b></td></tr>`).join("")}</table></div>`;
  $("#app").onclick=e=>{const b=e.target.closest("[data-m]");if(b){bcMode=b.dataset.m;vBC()}};
  const bd=$("#bd");if(bd)bd.onchange=e=>{bcDate=e.target.value||bcDate;vBC()};
  const bm=$("#bm");if(bm)bm.onchange=e=>{bcMonth=e.target.value||bcMonth;vBC()}}
 // hoa hồng = % của tiền DỊCH VỤ (không tính sản phẩm), trừ giảm giá theo tỉ lệ
-function commission(list){const r={};list.forEach(i=>{
- const sub=i.items.reduce((a,l)=>a+l.price*l.qty,0)||1;const dv=i.items.filter(l=>l.type==="dv").reduce((a,l)=>a+l.price*l.qty,0);
- [[i.staff,i.rate],[i.staff2,i.rate2||0]].forEach(([id,pt])=>{const t=id&&db.staff.find(x=>x.id===id);if(t)r[id]=(r[id]||0)+dv*(i.total/sub)*(pt??t.rate)/100})});return r}
+const MD={pc:35,ph:15,pg:37,pn:1000},NHOM={catnam:"pc",hcnam:"ph",goi:"pg"};
+const muc=(t,k)=>t[k]??MD[k];
+const tiLe=i=>i.total/(i.items.reduce((a,l)=>a+l.price*l.qty,0)||1);
+// nối tóc: tiền cố định mỗi sợi; việc khác: % theo nhóm (tóc nữ và việc khác dùng % chung)
+function tienTho(i,t){const r=tiLe(i);return Math.round(i.items.reduce((a,l)=>l.type!=="dv"?a:a+(l.g==="noi"?l.qty*muc(t,"pn"):l.price*l.qty*r*(NHOM[l.g]?muc(t,NHOM[l.g]):t.rate)/100),0))}
+function tienPhu(i,pt){const r=tiLe(i);return Math.round(i.items.reduce((a,l)=>l.type!=="dv"||l.g==="noi"?a:a+l.price*l.qty*r*pt/100,0))}
+function commission(list){const r={};const cong=(id,v)=>{if(id&&db.staff.some(x=>x.id===id))r[id]=(r[id]||0)+v};
+ list.forEach(i=>{const t=db.staff.find(x=>x.id===i.staff);
+  if(t)cong(i.staff,i.hh??tienTho(i,{...t,rate:i.rate??t.rate}));
+  if(i.staff2)cong(i.staff2,i.hh2??tienPhu(i,i.rate2||0))});return r}
 
 /* ---------- CHI PHÍ ---------- */
 function vChi(){
@@ -258,6 +281,7 @@ function vGia(){
 function editSvc(id){const s=id?db.services.find(x=>x.id===id):{id:uid(),name:"",price:0,type:"dv",stock:0,cost:0,_new:true};
  const d=document.createElement("dialog");
  d.innerHTML=`<h2>${s._new?"Thêm mới":"Sửa"}</h2><label>Loại</label><select id="st"><option value="dv" ${s.type==="dv"?"selected":""}>Dịch vụ</option><option value="sp" ${s.type==="sp"?"selected":""}>Sản phẩm (có kho)</option></select>
+ <label>Nhóm (để tính tiền thợ)</label><select id="sg">${[["","Tóc nữ / khác"],["catnam","Cắt nam"],["hcnam","Hóa chất nam"],["goi","Gội đầu"],["noi","Nối tóc (tính theo sợi)"]].map(([v,n])=>`<option value="${v}" ${(s.g||"")===v?"selected":""}>${n}</option>`).join("")}</select>
  <label>Tên</label><input id="sn" value="${esc(s.name)}"><label>Giá bán (đ)</label><input id="sp" type="number" inputmode="numeric" value="${s.price}">
  <div id="spx"><label>Giá nhập (đ)</label><input id="sc" type="number" inputmode="numeric" value="${s.cost||0}"><label>Tồn kho</label><input id="sk" type="number" inputmode="numeric" value="${s._new?0:stockNow(s)}"></div>
  <div class="row" style="margin-top:10px"><button class="b" id="ok">Lưu</button><button class="b g" id="no">Đóng</button></div>
@@ -266,7 +290,7 @@ function editSvc(id){const s=id?db.services.find(x=>x.id===id):{id:uid(),name:""
  const tg=()=>$("#spx",d).classList.toggle("hide",$("#st",d).value!=="sp");tg();$("#st",d).onchange=tg;
  const close=()=>{d.close();d.remove()};$("#no",d).onclick=close;
  $("#ok",d).onclick=()=>{const n=$("#sn",d).value.trim();if(!n){toast("Nhập tên");return}
-  s.name=n;s.price=+$("#sp",d).value||0;s.type=$("#st",d).value;
+  s.name=n;if($("#sg",d).value)s.g=$("#sg",d).value;else delete s.g;s.price=+$("#sp",d).value||0;s.type=$("#st",d).value;
   if(s.type==="sp"){s.cost=+$("#sc",d).value||0;s.stock=(+$("#sk",d).value||0)+sold(s.id)}else{delete s.cost;delete s.stock}
   if(s._new){delete s._new;db.services.push(s)}save();close();vGia()};
  const del=$("#del",d);if(del)del.onclick=()=>{if(!confirm("Xóa \""+s.name+"\"? Hóa đơn cũ vẫn giữ nguyên."))return;db.services=db.services.filter(x=>x.id!==s.id);save();close();vGia()}}
@@ -306,10 +330,14 @@ function suaKhach(id){const cu=db.customers.find(x=>x.id===id);
 
 /* ---------- THỢ ---------- */
 function vTho(){
- $("#app").innerHTML=`<div class="card"><h2>Thợ & hoa hồng</h2><p style="color:#666;margin:0 0 8px">Hoa hồng = % tiền dịch vụ thợ làm (không tính sản phẩm bán kèm).</p>
- ${db.staff.map(t=>`<div class="line"><div class="n"><input data-n="${t.id}" value="${esc(t.name)}"></div><div style="flex:0 0 90px"><input data-r="${t.id}" type="number" inputmode="numeric" min="0" max="100" value="${t.rate}"></div><span>%</span><button class="b g qty" data-x="${t.id}">🗑</button></div>`).join("")}
+ const o=(t,k,ten,v)=>`<div><label>${ten}</label><input data-s="${t.id}" data-k="${k}" type="number" inputmode="numeric" min="0" value="${v}"></div>`;
+ $("#app").innerHTML=`<div class="card"><h2>Thợ & tiền công</h2><p style="color:#666;margin:0 0 8px">Tính trên tiền dịch vụ (không tính sản phẩm bán kèm). Nối tóc tính theo số sợi.</p>
+ ${db.staff.map(t=>`<div style="border-bottom:1px solid #eee;padding:8px 0"><div class="line"><div class="n"><input data-n="${t.id}" value="${esc(t.name)}"></div><button class="b g qty" data-x="${t.id}">🗑</button></div>
+  <div class="row">${o(t,"pc","Cắt nam %",muc(t,"pc"))}${o(t,"ph","Hóa chất nam %",muc(t,"ph"))}</div>
+  <div class="row">${o(t,"pg","Gội đầu %",muc(t,"pg"))}${o(t,"pn","Nối (đồng/sợi)",muc(t,"pn"))}</div>
+  <div class="row">${o(t,"rate","Tóc nữ và việc khác %",t.rate)}<div></div></div></div>`).join("")}
  <button class="b big" id="at" style="margin-top:10px">+ Thêm thợ</button></div>`;
- $("#app").oninput=e=>{const n=e.target.dataset.n,r=e.target.dataset.r;if(n)db.staff.find(t=>t.id===n).name=e.target.value;if(r)db.staff.find(t=>t.id===r).rate=+e.target.value||0;save()};
+ $("#app").oninput=e=>{const n=e.target.dataset.n,s=e.target.dataset.s;if(n)db.staff.find(t=>t.id===n).name=e.target.value;if(s)db.staff.find(t=>t.id===s)[e.target.dataset.k]=+e.target.value||0;save()};
  $("#at").onclick=()=>{db.staff.push({id:uid(),name:"Thợ mới",rate:20});save();vTho()};
  $("#app").onclick=e=>{const b=e.target.closest("[data-x]");if(b&&confirm("Xóa thợ này? Hóa đơn cũ không còn tính hoa hồng cho thợ này.")){db.staff=db.staff.filter(t=>t.id!==b.dataset.x);save();vTho()}}}
 
