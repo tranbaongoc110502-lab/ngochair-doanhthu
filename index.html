@@ -122,6 +122,7 @@ function vBan(){
   <div><label>Thanh toán</label><select id="cp">${["Tiền mặt","Chuyển khoản"].map(p=>`<option ${cartInfo.pay===p?"selected":""}>${p}</option>`).join("")}</select></div></div>
   <label>Tên khách (khách mới sẽ tự lưu)</label><input id="cc" list="dsten" autocomplete="off" value="${esc(cartInfo.name||"")}" placeholder="Để trống nếu khách lẻ"><datalist id="dsten">${db.customers.map(k=>`<option value="${esc(k.name)}">${esc(k.phone)}</option>`).join("")}</datalist>
   <label>Số điện thoại khách (không bắt buộc)</label><input id="cph" type="tel" autocomplete="off" value="${esc(cartInfo.phone||"")}">
+  <label>Tiền tip cho thợ (gõ 20 là 20.000đ, không tính vào doanh thu)</label><input id="cti" type="number" inputmode="numeric" min="0" value="${cartInfo.tip||""}">
   <label>Ghi chú</label><input id="cn" value="${esc(cartInfo.note)}">
   <div class="total" id="tt"></div>
   <button class="b big" id="pay">✔ Ghi hóa đơn</button></div>
@@ -136,6 +137,7 @@ function vBan(){
  $("#cd").oninput=e=>{cartInfo.discount=+e.target.value||0;drawTotal()};
  $("#cc").oninput=e=>{cartInfo.name=e.target.value;const k=db.customers.filter(x=>x.name===e.target.value);if(k.length===1&&k[0].phone){cartInfo.phone=k[0].phone;$("#cph").value=k[0].phone}};
  $("#cph").oninput=e=>cartInfo.phone=e.target.value;
+ $("#cti").oninput=e=>cartInfo.tip=e.target.value;
  $("#cn").oninput=e=>cartInfo.note=e.target.value;
  $("#pay").onclick=checkout;
 }
@@ -166,9 +168,12 @@ function checkout(){
   if(!cartInfo.staff){toast("Chọn thợ chính trước");return}
   pt2=+(cartInfo.rate2??phu.rate2??"");if(!(pt2>0&&pt2<=100)){toast("Gõ % cho thợ phụ");return}
   phu.rate2=pt2}
+ let tip=Math.max(0,Math.round(+cartInfo.tip||0));if(tip<1000)tip*=1000;
+ if(tip&&!cartInfo.staff){toast("Chọn thợ nhận tip");return}
  const sm=cartSum();db.seq++;cartInfo.cust=maKhach(cartInfo.name,cartInfo.phone);
  const inv={id:uid(),no:db.seq,ts:Date.now(),items:cart.map(l=>({...l})),discount:+cartInfo.discount||0,total:sm.total,pay:cartInfo.pay,staff:cartInfo.staff,rate:db.staff.find(t=>t.id===cartInfo.staff)?.rate,cust:cartInfo.cust,note:cartInfo.note,void:false};
  if(phu){inv.staff2=phu.id;inv.rate2=pt2}
+ if(tip)inv.tip=tip;
  const tc=db.staff.find(t=>t.id===inv.staff);if(tc)inv.hh=tienTho(inv,tc);if(phu)inv.hh2=tienPhu(inv,pt2);
  db.invoices.push(inv);save();cart=[];cartInfo={staff:cartInfo.staff,discount:0,pay:"Tiền mặt",cust:"",note:""};
  toast("Đã ghi hóa đơn số "+inv.no);vBan();showInvoice(inv.id)}
@@ -185,7 +190,7 @@ function showInvoice(id){const i=db.invoices.find(x=>x.id===id);if(!i)return;
  d.innerHTML=`<h2>Hóa đơn #${i.no} ${i.void?'<span class="warn">(ĐÃ HỦY)</span>':""}</h2><small>${new Date(i.ts).toLocaleString("vi-VN")} · ${esc(i.pay)}${th?" · "+esc(th.name):""}${th2?" · phụ: "+esc(th2.name):""}${i.cust?" · "+esc(khachTen(i.cust)):""}</small>
  ${i.items.map(l=>`<div class="line"><div class="n">${esc(l.name)} x${l.qty}</div><div class="num">${vnd(l.price*l.qty)}</div></div>`).join("")}
  ${i.discount?`<div class="line"><div class="n">Giảm giá</div><div class="num">-${vnd(i.discount)}</div></div>`:""}
- <div class="total">${vnd(i.total)}</div>
+ <div class="total">${vnd(i.total)}</div>${i.tip?`<small>Tip cho thợ: ${vnd(i.tip)}</small>`:""}
  <div class="row" style="margin-top:10px"><button class="b" id="im">🖼 Lưu ảnh gửi Zalo</button><button class="b g" id="ic">Đóng</button></div>
  ${i.void?"":`<button class="b r" id="iv" style="width:100%;margin-top:8px">Hủy hóa đơn này</button>`}`;
  document.body.appendChild(d);d.showModal();
@@ -221,6 +226,8 @@ function vBC(){
  // giá vốn sản phẩm
  const von=iv.reduce((a,i)=>a+i.items.filter(l=>l.type==="sp").reduce((b,l)=>b+(l.cost||0)*l.qty,0),0);
  const hh=commission(iv);const hhTotal=Object.values(hh).reduce((a,b)=>a+b,0);
+ const tips={};iv.forEach(i=>{if(i.tip)tips[i.staff]=(tips[i.staff]||0)+i.tip});
+ const cc=t=>bcMode==="thang"?(t.cc?.[bcMonth]||0):0,ccTotal=db.staff.reduce((a,t)=>a+cc(t),0);
  // top món
  const m={};iv.forEach(i=>i.items.forEach(l=>{m[l.name]=m[l.name]||{q:0,s:0};m[l.name].q+=l.qty;m[l.name].s+=l.price*l.qty}));
  const top=Object.entries(m).sort((a,b)=>b[1].s-a[1].s);
@@ -238,20 +245,21 @@ function vBC(){
   <div><span>Chuyển khoản</span><b>${vnd(ck)}</b></div>
   <div><span>Hoa hồng thợ</span><b>${vnd(hhTotal)}</b></div>
   <div><span>Giá vốn hàng bán</span><b>${vnd(von)}</b></div></div>
- <div class="total" style="text-align:left;margin-top:10px;font-size:22px">Lãi tạm tính: ${vnd(dt-chi-von-hhTotal)}</div>
- <small>= Doanh thu − Chi phí − Giá vốn − Hoa hồng</small></div>
+ <div class="total" style="text-align:left;margin-top:10px;font-size:22px">Lãi tạm tính: ${vnd(dt-chi-von-hhTotal-ccTotal)}</div>
+ <small>= Doanh thu − Chi phí − Giá vốn − Hoa hồng${bcMode==="thang"?" − Chuyên cần":""}</small></div>
  ${days}
  <div class="card"><h2>Bán chạy</h2><table>${top.map(([n,v])=>`<tr><td>${esc(n)}</td><td class="r">${v.q}</td><td class="r"><b>${vnd(v.s)}</b></td></tr>`).join("")||"<tr><td>Chưa có</td></tr>"}</table></div>
- <div class="card"><h2>Hoa hồng từng thợ</h2><table>${db.staff.map(t=>`<tr><td>${esc(t.name)}</td><td class="r"><b>${vnd(hh[t.id]||0)}</b></td></tr>`).join("")}</table></div>`;
+ <div class="card"><h2>Tiền từng thợ</h2>${db.staff.map(t=>{const h=hh[t.id]||0,p=tips[t.id]||0,c=cc(t);return`<div class="line"><div class="n">${esc(t.name)}<small>Công ${vnd(h)} · Tip ${vnd(p)}${bcMode==="thang"?" · Chuyên cần "+vnd(c):""}</small></div><div class="num"><b>${vnd(h+p+c)}</b></div></div>`}).join("")}</div>`;
  $("#app").onclick=e=>{const b=e.target.closest("[data-m]");if(b){bcMode=b.dataset.m;vBC()}};
  const bd=$("#bd");if(bd)bd.onchange=e=>{bcDate=e.target.value||bcDate;vBC()};
  const bm=$("#bm");if(bm)bm.onchange=e=>{bcMonth=e.target.value||bcMonth;vBC()}}
 // hoa hồng = % của tiền DỊCH VỤ (không tính sản phẩm), trừ giảm giá theo tỉ lệ
-const MD={pc:35,ph:15,pg:37,pn:1000,pds:37,psp:0},NHOM={catnam:"pc",hcnam:"ph",goi:"pg",ds:"pds",ud:"ud",nh:"nh"};
+const MD={pc:35,ph:15,pg:37,pn:1000,pds:37,psp:0,pm:37},NHOM={catnam:"pc",hcnam:"ph",goi:"pg",ds:"pds",ud:"ud",nh:"nh",mat:"pm"};
 const muc=(t,k)=>t[k]??MD[k]??t.rate;
 const tiLe=i=>i.total/(i.items.reduce((a,l)=>a+l.price*l.qty,0)||1);
 // xếp món vào nhóm tính công: nhóm đã chọn ở Giá & kho, chưa chọn thì đoán theo tên
 function nhom(l){const n=String(l.name).toLowerCase();
+ if((!l.g||l.g==="goi")&&/đắp mặt|lột mụn|tẩy da chết/.test(n))return"mat";
  if(l.g)return l.g==="goi"&&n.includes("dưỡng sinh")?"ds":l.g;
  if(n.includes("dưỡng sinh"))return"ds";
  if(/nhuộm|tẩy tóc|chấm chân/.test(n))return"nh";
@@ -292,7 +300,7 @@ function vGia(){
 function editSvc(id){const s=id?db.services.find(x=>x.id===id):{id:uid(),name:"",price:0,type:"dv",stock:0,cost:0,_new:true};
  const d=document.createElement("dialog");
  d.innerHTML=`<h2>${s._new?"Thêm mới":"Sửa"}</h2><label>Loại</label><select id="st"><option value="dv" ${s.type==="dv"?"selected":""}>Dịch vụ</option><option value="sp" ${s.type==="sp"?"selected":""}>Sản phẩm (có kho)</option></select>
- <label>Nhóm (để tính tiền thợ)</label><select id="sg">${[["","Tự nhận theo tên / khác"],["ud","Uốn / duỗi"],["nh","Nhuộm"],["catnam","Cắt"],["goi","Gội"],["ds","Gội dưỡng sinh"],["hcnam","Hóa chất nam"],["noi","Nối tóc (tính theo sợi)"]].map(([v,n])=>`<option value="${v}" ${(s.g||"")===v?"selected":""}>${n}</option>`).join("")}</select>
+ <label>Nhóm (để tính tiền thợ)</label><select id="sg">${[["","Tự nhận theo tên / khác"],["ud","Uốn / duỗi"],["nh","Nhuộm"],["catnam","Cắt"],["goi","Gội"],["ds","Gội dưỡng sinh"],["mat","Đắp mặt / lột mụn / tẩy da chết"],["hcnam","Hóa chất nam"],["noi","Nối tóc (tính theo sợi)"]].map(([v,n])=>`<option value="${v}" ${(s.g||"")===v?"selected":""}>${n}</option>`).join("")}</select>
  <label>Tên</label><input id="sn" value="${esc(s.name)}"><label>Giá bán (đ)</label><input id="sp" type="number" inputmode="numeric" value="${s.price}">
  <div id="spx"><label>Giá nhập (đ)</label><input id="sc" type="number" inputmode="numeric" value="${s.cost||0}"><label>Tồn kho</label><input id="sk" type="number" inputmode="numeric" value="${s._new?0:stockNow(s)}"></div>
  <div class="row" style="margin-top:10px"><button class="b" id="ok">Lưu</button><button class="b g" id="no">Đóng</button></div>
@@ -340,17 +348,23 @@ function suaKhach(id){const cu=db.customers.find(x=>x.id===id);
  const x=$("#del",d);if(x)x.onclick=()=>{if(!confirm("Xóa khách "+k.name+"? Hóa đơn cũ vẫn giữ."))return;db.customers=db.customers.filter(y=>y.id!==k.id);save();close();render()}}
 
 /* ---------- THỢ ---------- */
+let ccThang=mkey(Date.now());
+function ccNhap(e){const id=e.target.dataset.cc;if(!id)return;const t=db.staff.find(x=>x.id===id);t.cc={...t.cc,[ccThang]:+e.target.value||0};save()}
 function vTho(){
  const o=(t,k,ten,v)=>`<div><label>${ten}</label><input data-s="${t.id}" data-k="${k}" type="number" inputmode="numeric" min="0" value="${v}"></div>`;
  $("#app").innerHTML=`<div class="card"><h2>Thợ & tiền công</h2><p style="color:#666;margin:0 0 8px">Mỗi thợ một mức riêng. Nối tóc tính theo số sợi.</p>
+ <label>Tháng tính chuyên cần</label><input type="month" id="ccm" value="${ccThang}">
  ${db.staff.map(t=>`<div style="border-bottom:1px solid #eee;padding:8px 0"><div class="line"><div class="n"><input data-n="${t.id}" value="${esc(t.name)}"></div><button class="b g qty" data-x="${t.id}">🗑</button></div>
   <div class="row">${o(t,"ud","% uốn / duỗi",muc(t,"ud"))}${o(t,"nh","% nhuộm",muc(t,"nh"))}</div>
   <div class="row">${o(t,"pc","% cắt",muc(t,"pc"))}${o(t,"pg","% gội",muc(t,"pg"))}</div>
   <div class="row">${o(t,"pds","% gội dưỡng sinh",muc(t,"pds"))}${o(t,"ph","% hóa chất nam",muc(t,"ph"))}</div>
   <div class="row">${o(t,"psp","% bán sản phẩm",muc(t,"psp"))}${o(t,"pn","Nối (đồng/sợi)",muc(t,"pn"))}</div>
-  <div class="row">${o(t,"rate","% việc khác (hấp, phục hồi...)",t.rate)}<div></div></div></div>`).join("")}
+  <div class="row">${o(t,"pm","% đắp mặt, lột mụn, tẩy da chết",muc(t,"pm"))}${o(t,"rate","% việc khác (hấp, phục hồi...)",t.rate)}</div>
+  <div class="row"><div><label>Chuyên cần tháng ${ccThang.slice(5)}/${ccThang.slice(0,4)} (đ)</label><input data-cc="${t.id}" type="number" inputmode="numeric" min="0" value="${t.cc?.[ccThang]||""}"></div><div></div></div></div>`).join("")}
  <button class="b big" id="at" style="margin-top:10px">+ Thêm thợ</button></div>`;
  $("#app").oninput=e=>{const n=e.target.dataset.n,s=e.target.dataset.s;if(n)db.staff.find(t=>t.id===n).name=e.target.value;if(s)db.staff.find(t=>t.id===s)[e.target.dataset.k]=+e.target.value||0;save()};
+ $("#ccm").onchange=e=>{ccThang=e.target.value||ccThang;vTho()};
+ $("#app").addEventListener("input",ccNhap);
  $("#at").onclick=()=>{db.staff.push({id:uid(),name:"Thợ mới",rate:20});save();vTho()};
  $("#app").onclick=e=>{const b=e.target.closest("[data-x]");if(b&&confirm("Xóa thợ này? Hóa đơn cũ không còn tính hoa hồng cho thợ này.")){db.staff=db.staff.filter(t=>t.id!==b.dataset.x);save();vTho()}}}
 
@@ -367,8 +381,8 @@ function vLuu(){
  </div>
  <div class="card"><h2>Mở trên máy khác</h2><p>Tải file sao lưu ở máy này, gửi sang máy kia (Zalo), rồi chọn "Khôi phục". Bản chạy trên mạng sẽ nối chung dữ liệu sau (xem file HUONG-DAN).</p></div>`;
  $("#bk").onclick=()=>{db.lastBackup=Date.now();save();dl("sao-luu-ngochair-"+dkey(Date.now())+".json",JSON.stringify(db),"application/json");vLuu()};
- $("#ex").onclick=()=>{const rows=[["So HD","Ngay","Gio","Thanh toan","Tho","Tho phu","Ma khach","Mon","Giam gia","Tong","Huy"]];
-  db.invoices.forEach(i=>rows.push([i.no,dkey(i.ts),hm(i.ts),i.pay,(db.staff.find(t=>t.id===i.staff)||{}).name||"",(db.staff.find(t=>t.id===i.staff2)||{}).name||"",i.cust,i.items.map(l=>l.name+" x"+l.qty).join("; "),i.discount,i.total,i.void?"X":""]));
+ $("#ex").onclick=()=>{const rows=[["So HD","Ngay","Gio","Thanh toan","Tho","Tho phu","Ma khach","Mon","Giam gia","Tong","Huy","Tip"]];
+  db.invoices.forEach(i=>rows.push([i.no,dkey(i.ts),hm(i.ts),i.pay,(db.staff.find(t=>t.id===i.staff)||{}).name||"",(db.staff.find(t=>t.id===i.staff2)||{}).name||"",i.cust,i.items.map(l=>l.name+" x"+l.qty).join("; "),i.discount,i.total,i.void?"X":"",i.tip||0]));
   dl("hoa-don.csv","\ufeff"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n"),"text/csv")};
  $("#rs").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.services||!x.invoices)throw 0;
   if(!confirm("Khôi phục sẽ THAY toàn bộ dữ liệu hiện tại bằng file này. Tiếp tục?"))return;db=x;save();toast("Đã khôi phục");render()}catch(_){toast("File không đúng")}};r.readAsText(f)}}

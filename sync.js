@@ -56,7 +56,7 @@ async function sync(){
     const res=await fetch("https://script.google.com/macros/s/"+id+"/exec",{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({pin:m.pin,since:m.since,changes})});
     const d=await res.json();
     if(id!==m.id)return;
-    if(d.ok&&d.role==="tho"){m.role="tho";m.tho={ten:d.ten,rate:d.rate,hd:d.hd};m.last=Date.now();persist();status();if(document.activeElement?.id!=="tn")render();return}
+    if(d.ok&&d.role==="tho"){m.role="tho";m.tho={ten:d.ten,rate:d.rate,cc:d.cc||{},hd:d.hd};m.last=Date.now();persist();status();if(document.activeElement?.id!=="tn")render();return}
     if(d.ok&&m.role){m.role="";m.tho=null;persist();render()}
     if(!d.ok){if(d.err==="pin"||d.err==="chua-pin")m.bad=d.err;status(LOI[d.err]||"Lỗi đồng bộ");persist();return}
     scan();
@@ -106,12 +106,14 @@ const goi=body=>fetch("https://script.google.com/macros/s/"+m.id+"/exec",{method
 let thoNgay=dkey(Date.now());
 function vManTho(){
  const t=m.tho||{ten:"",rate:0,hd:[]},ng=t.hd.filter(h=>dkey(h.ts)===thoNgay),th=t.hd.filter(h=>mkey(h.ts)===thoNgay.slice(0,7));
- const c=(l,f)=>vnd(l.reduce((a,h)=>a+h[f],0));
+ const c=(l,f)=>vnd(l.reduce((a,h)=>a+(h[f]||0),0));
  $("#nav").style.display="none";
  $("#app").onclick=null;$("#app").oninput=null;
  $("#app").innerHTML=`<div class="card"><h2>${esc(t.ten)}</h2><input type="date" id="tn" value="${thoNgay}">
  <div class="kpi" style="margin-top:10px"><div><span>Doanh thu trong ngày</span><b>${c(ng,"dt")}</b></div><div><span>Tiền % trong ngày</span><b class="big-n" style="font-size:22px">${c(ng,"hh")}</b></div>
- <div><span>Doanh thu cả tháng</span><b>${c(th,"dt")}</b></div><div><span>Tiền % cả tháng</span><b>${c(th,"hh")}</b></div></div></div>
+ <div><span>Doanh thu cả tháng</span><b>${c(th,"dt")}</b></div><div><span>Tiền % cả tháng</span><b>${c(th,"hh")}</b></div>
+ <div><span>Tip trong ngày</span><b>${c(ng,"tip")}</b></div><div><span>Tip cả tháng</span><b>${c(th,"tip")}</b></div>
+ <div><span>Chuyên cần tháng</span><b>${vnd(t.cc?.[thoNgay.slice(0,7)]||0)}</b></div></div></div>
  <div class="card"><h2>Việc đã làm</h2>${ng.map(h=>`<div class="line"><div class="n">${hm(h.ts)}<small>${esc(h.mon)}</small></div><div class="num">${vnd(h.hh)}</div></div>`).join("")||"<p style='color:#888'>Chưa có</p>"}</div>
  <button class="b big g" id="tl">Cập nhật</button><button class="b big g" id="tx" style="margin-top:8px">Thoát</button>`;
  $("#tn").onchange=e=>{thoNgay=e.target.value||thoNgay;vManTho()};
