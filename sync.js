@@ -142,6 +142,22 @@ function datMa(id){
    close();toast(v?"Đã đặt mã cho "+t.name:"Đã hủy mã")}catch(e){toast("Chưa có mạng")}};
 }
 
+// ----- khóa app: mở lên phải gõ PIN (chỉ máy đã kết nối) -----
+let sai=0,anLuc=0;
+function khoa(){
+ if(!m.pin||$("#khoa"))return;
+ document.querySelectorAll("dialog").forEach(d=>d.remove());
+ const d=document.createElement("div");d.id="khoa";
+ d.style.cssText="position:fixed;inset:0;background:#f6f1f3;z-index:99;display:flex;align-items:center;justify-content:center;padding:20px";
+ d.innerHTML=`<form class="card" style="width:100%;max-width:340px;text-align:center"><h2>🔒 Ngọc Hair Studio</h2><input id="kp0" type="password" inputmode="numeric" autocomplete="off" placeholder="Nhập mã PIN" style="text-align:center;font-size:24px"><button class="b big" style="margin-top:10px">Mở</button></form>`;
+ document.body.appendChild(d);$("#kp0").focus();
+ $("form",d).onsubmit=e=>{e.preventDefault();const o=$("#kp0");if(o.disabled)return;
+  if(o.value.trim()===m.pin){sai=0;d.remove();return}
+  o.value="";if(++sai>=5){o.disabled=true;o.placeholder="Sai nhiều lần, chờ 30 giây";setTimeout(()=>{sai=0;o.disabled=false;o.placeholder="Nhập mã PIN"},30000)}else toast("Sai mã PIN")};
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)anLuc=Date.now();else if(anLuc&&Date.now()-anLuc>60000)khoa()});
+khoa();
+
 const hid=parseId(location.hash.startsWith("#sync=")?location.hash:"");
 if(hid){history.replaceState(null,"",location.pathname);if(hid!==m.id){m.id=hid;m.pin="";m.since=0;m.bad="chua-nhap";tab="luu"}}
 LOI["chua-nhap"]="Nhập mã PIN rồi bấm Kết nối";
