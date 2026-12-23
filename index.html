@@ -105,7 +105,8 @@ function vBan(){
   <label>Thợ làm</label><select id="cs"><option value="">— Chưa chọn —</option>${db.staff.map(t=>`<option value="${t.id}" ${cartInfo.staff===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select>
   <div class="row"><div><label>Giảm giá (đ)</label><input id="cd" type="number" inputmode="numeric" min="0" value="${cartInfo.discount||""}"></div>
   <div><label>Thanh toán</label><select id="cp">${["Tiền mặt","Chuyển khoản"].map(p=>`<option ${cartInfo.pay===p?"selected":""}>${p}</option>`).join("")}</select></div></div>
-  <label>Khách (thêm ở mục Khách)</label><select id="cc"><option value="">— Khách lẻ —</option>${db.customers.map(k=>`<option value="${esc(k.code)}" ${cartInfo.cust===k.code?"selected":""}>${esc(k.code+" · "+k.name)}</option>`).join("")}</select>
+  <label>Tên khách (khách mới sẽ tự lưu)</label><input id="cc" list="dsten" autocomplete="off" value="${esc(cartInfo.name||"")}" placeholder="Để trống nếu khách lẻ"><datalist id="dsten">${db.customers.map(k=>`<option value="${esc(k.name)}">${esc(k.phone)}</option>`).join("")}</datalist>
+  <label>Số điện thoại khách (không bắt buộc)</label><input id="cph" type="tel" autocomplete="off" value="${esc(cartInfo.phone||"")}">
   <label>Ghi chú</label><input id="cn" value="${esc(cartInfo.note)}">
   <div class="total" id="tt"></div>
   <button class="b big" id="pay">✔ Ghi hóa đơn</button></div>
@@ -116,7 +117,8 @@ function vBan(){
  $("#cs").onchange=e=>cartInfo.staff=e.target.value;
  $("#cp").onchange=e=>cartInfo.pay=e.target.value;
  $("#cd").oninput=e=>{cartInfo.discount=+e.target.value||0;drawTotal()};
- $("#cc").onchange=e=>cartInfo.cust=e.target.value;
+ $("#cc").oninput=e=>{cartInfo.name=e.target.value;const k=db.customers.filter(x=>x.name===e.target.value);if(k.length===1&&k[0].phone){cartInfo.phone=k[0].phone;$("#cph").value=k[0].phone}};
+ $("#cph").oninput=e=>cartInfo.phone=e.target.value;
  $("#cn").oninput=e=>cartInfo.note=e.target.value;
  $("#pay").onclick=checkout;
 }
@@ -129,17 +131,25 @@ function drawCart(){const el=$("#cart");if(!el)return;
  drawTotal()}
 function drawTotal(){const t=$("#tt");if(t)t.textContent="Khách trả: "+vnd(cartSum().total)}
 function stockOf(id){const s=db.services.find(x=>x.id===id);return s?stockNow(s):0}
+// tìm khách theo số hoặc tên, chưa có thì tạo mới
+function maKhach(ten,sdt){ten=String(ten||"").trim();sdt=String(sdt||"").trim();if(!ten&&!sdt)return"";
+ const so=s=>String(s||"").replace(/\D/g,"").replace(/^84/,"0"),ten2=s=>String(s||"").trim().toLowerCase();
+ let k=sdt&&db.customers.find(x=>so(x.phone)===so(sdt)&&(!ten||ten2(x.name)===ten2(ten)));
+ if(!k&&ten)k=db.customers.find(x=>ten2(x.name)===ten2(ten)&&(!sdt||!x.phone));
+ if(k){if(sdt&&!k.phone)k.phone=sdt;return k.code}
+ const code="K"+(Math.max(0,...db.customers.map(x=>+String(x.code).slice(1)||0))+1);
+ db.customers.push({id:uid(),code,name:ten||"Khách "+sdt,phone:sdt,dob:"",note:""});return code}
 function checkout(){
  if(!cart.length){toast("Chưa chọn món nào");return}
  for(const l of cart)if(l.type==="sp"&&l.qty>stockOf(l.id)){if(!confirm(`"${l.name}" trong kho chỉ còn ${stockOf(l.id)}. Vẫn ghi?`))return}
- const sm=cartSum();db.seq++;
+ const sm=cartSum();db.seq++;cartInfo.cust=maKhach(cartInfo.name,cartInfo.phone);
  const inv={id:uid(),no:db.seq,ts:Date.now(),items:cart.map(l=>({...l})),discount:+cartInfo.discount||0,total:sm.total,pay:cartInfo.pay,staff:cartInfo.staff,rate:db.staff.find(t=>t.id===cartInfo.staff)?.rate,cust:cartInfo.cust,note:cartInfo.note,void:false};
  db.invoices.push(inv);save();cart=[];cartInfo={staff:cartInfo.staff,discount:0,pay:"Tiền mặt",cust:"",note:""};
  toast("Đã ghi hóa đơn số "+inv.no);vBan();showInvoice(inv.id)}
 function drawToday(){const k=dkey(Date.now());const list=db.invoices.filter(i=>dkey(i.ts)===k).reverse();
  const sum=list.filter(i=>!i.void).reduce((a,i)=>a+i.total,0);
  $("#today").innerHTML=`<div class="big-n">${vnd(sum)}</div><small>${list.filter(i=>!i.void).length} hóa đơn</small>`+
- list.map(i=>`<div class="line" data-v="${i.id}" style="cursor:pointer;${i.void?"opacity:.45;text-decoration:line-through":""}"><div class="n">#${i.no} · ${hm(i.ts)}<small>${i.items.map(l=>esc(l.name)+(l.qty>1?" x"+l.qty:"")).join(", ")}</small></div><div class="num">${vnd(i.total)}</div></div>`).join("");
+ list.map(i=>`<div class="line" data-v="${i.id}" style="cursor:pointer;${i.void?"opacity:.45;text-decoration:line-through":""}"><div class="n">#${i.no} · ${hm(i.ts)}${i.cust?" · "+esc(khachTen(i.cust)):""}<small>${i.items.map(l=>esc(l.name)+(l.qty>1?" x"+l.qty:"")).join(", ")}</small></div><div class="num">${vnd(i.total)}</div></div>`).join("");
  $("#today").onclick=e=>{const b=e.target.closest("[data-v]");if(b)showInvoice(b.dataset.v)}}
 
 /* ---------- HÓA ĐƠN: xem, hủy, xuất ảnh ---------- */
