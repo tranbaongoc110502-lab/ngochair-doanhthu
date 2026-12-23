@@ -247,10 +247,11 @@ function vBC(){
   <div><span>Giá vốn hàng bán</span><b>${vnd(von)}</b></div></div>
  <div class="total" style="text-align:left;margin-top:10px;font-size:22px">Lãi tạm tính: ${vnd(dt-chi-von-hhTotal-ccTotal)}</div>
  <small>= Doanh thu − Chi phí − Giá vốn − Hoa hồng${bcMode==="thang"?" − Chuyên cần":""}</small></div>
+ ${bcMode==="ngay"?`<div class="card"><h2>Hóa đơn trong ngày (bấm để xem hoặc hủy)</h2>${db.invoices.filter(i=>dkey(i.ts)===bcDate).reverse().map(i=>`<div class="line" data-v="${i.id}" style="cursor:pointer;${i.void?"opacity:.45;text-decoration:line-through":""}"><div class="n">#${i.no} · ${hm(i.ts)}${i.cust?" · "+esc(khachTen(i.cust)):""}<small>${i.items.map(l=>esc(l.name)+(l.qty>1?" x"+l.qty:"")).join(", ")}</small></div><div class="num">${vnd(i.total)}</div></div>`).join("")||"<p style='color:#888'>Chưa có</p>"}</div>`:""}
  ${days}
  <div class="card"><h2>Bán chạy</h2><table>${top.map(([n,v])=>`<tr><td>${esc(n)}</td><td class="r">${v.q}</td><td class="r"><b>${vnd(v.s)}</b></td></tr>`).join("")||"<tr><td>Chưa có</td></tr>"}</table></div>
  <div class="card"><h2>Tiền từng thợ</h2>${db.staff.map(t=>{const h=hh[t.id]||0,p=tips[t.id]||0,c=cc(t);return`<div class="line"><div class="n">${esc(t.name)}<small>Công ${vnd(h)} · Tip ${vnd(p)}${bcMode==="thang"?" · Chuyên cần "+vnd(c):""}</small></div><div class="num"><b>${vnd(h+p+c)}</b></div></div>`}).join("")}</div>`;
- $("#app").onclick=e=>{const b=e.target.closest("[data-m]");if(b){bcMode=b.dataset.m;vBC()}};
+ $("#app").onclick=e=>{const v=e.target.closest("[data-v]");if(v){showInvoice(v.dataset.v);return}const b=e.target.closest("[data-m]");if(b){bcMode=b.dataset.m;vBC()}};
  const bd=$("#bd");if(bd)bd.onchange=e=>{bcDate=e.target.value||bcDate;vBC()};
  const bm=$("#bm");if(bm)bm.onchange=e=>{bcMonth=e.target.value||bcMonth;vBC()}}
 // hoa hồng = % của tiền DỊCH VỤ (không tính sản phẩm), trừ giảm giá theo tỉ lệ
